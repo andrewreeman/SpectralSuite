@@ -49,7 +49,7 @@ jobs:
       - name: Run headless acceptance tests
         run: ctest --test-dir build -R SpectralSuiteTests --output-on-failure
 
-      - name: Verify universal binaries
+      - name: Verify universal binaries and minimum macOS version
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -60,6 +60,10 @@ jobs:
             echo "$info"
             grep -q arm64 <<<"$info" || { echo "missing arm64 slice: $bin" >&2; exit 1; }
             grep -q x86_64 <<<"$info" || { echo "missing x86_64 slice: $bin" >&2; exit 1; }
+            for arch in arm64 x86_64; do
+              minos=$(vtool -arch "$arch" -show-build "$bin" | awk '$1 == "minos" { print $2 }')
+              [ "$minos" = "11.0" ] || { echo "minimum macOS is '$minos', expected 11.0 ($arch): $bin" >&2; exit 1; }
+            done
             count=$((count + 1))
           done
           # 7 AUs + 7 VST3s

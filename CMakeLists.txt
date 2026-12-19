@@ -1,4 +1,11 @@
 cmake_minimum_required(VERSION 3.22)
+
+# Oldest macOS the plugins load on. Must be set before project(); left unset, it
+# defaults to the build machine's own macOS version.
+if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "Minimum macOS version" FORCE)
+endif()
+
 project(SpectralSuite VERSION 2.3.0)
 SET(VERSION_CODE 20)
 
