@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.22)
 
 # Oldest macOS the plugins load on. Must be set before project(); left unset, it
 # defaults to the build machine's own macOS version.
+# When changing it, also update expected_minos in .github/workflows/ci.yml (the
+# CI check fails until they match) and tell users in CHANGES.md.
 if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
