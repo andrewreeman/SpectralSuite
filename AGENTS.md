@@ -124,6 +124,8 @@ omits `-c`. After running it, wire up manually: `add_subdirectory(<Dir>)` in the
 
 ## Conventions
 
+- Agent skills live in `.agents/skills/`. `.claude/skills` is a symlink to it so
+  Claude Code finds them; add new skills under `.agents/skills/`.
 - `.editorconfig`: 4-space indent, LF, final newline, trimmed trailing whitespace.
 - Comments describe the current state, never history: no bug numbers, no "previously
   X did Y", no restating what the code already says. An issue number belongs only on

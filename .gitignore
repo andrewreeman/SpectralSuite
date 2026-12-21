@@ -104,5 +104,3 @@ spectral-suite-win/
 # Mistral Vibe local config
 .vibe/
 
-# agent local only config
-.agents/skills/tuicr
