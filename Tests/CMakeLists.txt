@@ -13,6 +13,7 @@ target_sources(SpectralSuiteTests
     TestRunner.cpp
     TestSupport.h
     UtilityTests.cpp
+    FftWindowTests.cpp
     SpectralGateTests.cpp
     FrequencyShiftTests.cpp
     BinScramblerTests.cpp
