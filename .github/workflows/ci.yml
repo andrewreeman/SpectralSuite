@@ -49,9 +49,15 @@ jobs:
       - name: Run headless acceptance tests
         run: ctest --test-dir build -R SpectralSuiteTests --output-on-failure
 
-      - name: Verify universal binaries
+      # Each plugin binary holds two builds, one for Apple Silicon (arm64) and one
+      # for Intel (x86_64). This step checks that both are present, and that each
+      # records the minimum macOS version set in CMakeLists.txt. macOS refuses to
+      # load a plugin on anything older, so a wrong value locks users out.
+      - name: Verify universal binaries and minimum macOS version
         run: |
           set -euo pipefail
+          # Keep in step with CMAKE_OSX_DEPLOYMENT_TARGET in CMakeLists.txt.
+          expected_minos=11.0
           shopt -s nullglob
           count=0
           for bin in build/*/*_artefacts/Release/AU/*.component/Contents/MacOS/* \
@@ -60,6 +66,12 @@ jobs:
             echo "$info"
             grep -q arm64 <<<"$info" || { echo "missing arm64 slice: $bin" >&2; exit 1; }
             grep -q x86_64 <<<"$info" || { echo "missing x86_64 slice: $bin" >&2; exit 1; }
+            for arch in arm64 x86_64; do
+              # vtool prints the build details of one architecture, including a
+              # line such as "minos 11.0"; awk keeps just the version number.
+              minos=$(vtool -arch "$arch" -show-build "$bin" | awk '$1 == "minos" { print $2 }')
+              [ "$minos" = "$expected_minos" ] || { echo "minimum macOS is '$minos', expected $expected_minos ($arch): $bin" >&2; exit 1; }
+            done
             count=$((count + 1))
           done
           # 7 AUs + 7 VST3s

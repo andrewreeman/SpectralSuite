@@ -16,7 +16,8 @@ cmake --build build --config Release
   `FreqMagnet`, `FreqShift`, `Morph`, `PhaseLock`, `Ssf` (SinusoidalShapedFilter),
   `SpecGate`.
 - `CMAKE_COMPILE_WARNING_AS_ERROR ON` — warnings fail the build.
-- macOS builds universal (`arm64 x86_64`).
+- macOS builds universal (`arm64 x86_64`) with a minimum of macOS 11
+  (`CMAKE_OSX_DEPLOYMENT_TARGET`, set before `project()`); CI checks every binary.
 - `libs/juce` and all `cmake-build-*` / `build` dirs are generated and gitignored.
   First configure downloads JUCE; do not commit it.
 - Local-toolchain note (this machine only): the CommandLineTools install lacks its own
