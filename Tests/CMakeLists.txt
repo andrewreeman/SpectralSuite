@@ -25,6 +25,7 @@ target_sources(SpectralSuiteTests
     SSFTests.cpp
     FrequencyMagnetTests.cpp
     PitchInfoParserTests.cpp
+    VersionCheckTests.cpp
 
     # Full shared framework: the switcher-exclusion tests construct the real
     # SpectralAudioPlugin, which needs the plugin, UI support and adapter
@@ -78,6 +79,8 @@ target_compile_definitions(SpectralSuiteTests
     JucePlugin_ProducesMidiOutput=0
     JucePlugin_IsMidiEffect=0
     JucePlugin_IsSynth=0
+    # VersionCheckTests run queued messages with runDispatchLoopUntil.
+    JUCE_MODAL_LOOPS_PERMITTED=1
 )
 
 juce_generate_juce_header(SpectralSuiteTests)
