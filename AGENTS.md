@@ -55,14 +55,18 @@ cmake --build build --config Release
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `develop`/`main`, on PRs, and on
-`v*` tags. Jobs: macOS (`macos-15`, universal AU + VST3, `lipo` + ad-hoc
+`v*` tags. Jobs: macOS (`macos-15-intel`, because Apple Silicon runners often lack capacity;
+universal AU + VST3, `lipo` + ad-hoc
 `codesign` verified, headless tests), Windows (`windows-latest`, VST3 x64 zip +
 WiX MSI, install/uninstall tested — opts out of warnings-as-error until the MSVC
 baseline is audited), and Ubuntu
 (`ubuntu-24.04`: build + headless `SpectralSuiteTests` — the Linux quality gate — and
 the shipped Linux VST3 `tar.gz`). The macOS job also builds the `.pkg` installer and a
 zip of the bundles (see Release). Every run uploads each file as its own artefact; tag
-builds attach them all to the GitHub release. `auval` stays a local release gate.
+builds attach them all to the GitHub release. `macos-validate` then installs the
+pkg on macOS 27 (Apple Silicon, `xcode-27`) and macOS 15 (Apple Silicon and Intel) and runs
+`auval -strict` and pluginval on every plugin; tag builds attach release files only
+if it passes.
 
 ## Architecture
 
