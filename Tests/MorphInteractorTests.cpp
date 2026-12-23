@@ -3,6 +3,7 @@
 
 #include "Morph/Source/MorphInteractor.h"
 #include "Morph/Source/MorphPluginParameters.h"
+#include "Morph/Source/MorphSlider.h"
 
 #include <atomic>
 #include <thread>
@@ -20,6 +21,7 @@ public:
         testTopOfGraphStaysInRange();
         testSmallFftSizeConverts();
         testControlPointsChangedDuringProcessing();
+        testStateRestoredAfterGraphClosed();
     }
 
 private:
@@ -163,6 +165,42 @@ private:
 
         stop = true;
         audio.join();
+        expect (sstest::allFinite (harness.output));
+    }
+
+    static ValueTree stateWithGraph()
+    {
+        ValueTree state ("MorphState");
+        ValueTree pointTree ("pointTree");
+        pointTree.setProperty ("ylimit", 100, nullptr);
+        for (auto [x, y] : { std::pair { 0, 100 }, std::pair { 50, 20 }, std::pair { 100, 0 } })
+        {
+            ValueTree point ("point");
+            point.setProperty ("x", x, nullptr);
+            point.setProperty ("y", y, nullptr);
+            pointTree.appendChild (point, nullptr);
+        }
+        state.appendChild (pointTree, nullptr);
+        return state;
+    }
+
+    void testStateRestoredAfterGraphClosed()
+    {
+        beginTest ("state can be restored after the Morph window is closed");
+
+        // The graph registered itself with the parameters and was not cleared when
+        // the window closed, so restoring state called into the destroyed graph.
+
+        Harness harness (1024);
+        auto graph = std::make_unique<MorphSlider> (harness.params, Colours::black, 20);
+        graph->setSize (300, 120);
+        harness.params->replaceState (stateWithGraph());
+        graph.reset(); // window closed
+
+        // A project load or preset change after the window has gone.
+        harness.params->replaceState (stateWithGraph());
+        harness.params->triggerControlPointsChanged();
+        harness.processHops (8);
         expect (sstest::allFinite (harness.output));
     }
 };

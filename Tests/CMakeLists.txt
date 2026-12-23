@@ -43,6 +43,7 @@ target_sources(SpectralSuiteTests
     ${CMAKE_CURRENT_SOURCE_DIR}/../Morph/Source/MorphFFTProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../Morph/Source/MorphInteractor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../Morph/Source/MorphPluginParameters.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Morph/Source/MorphSlider.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../SinusoidalShapedFilter/Source/SSF_FFTProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../FrequencyMagnet/Source/FrequencyMagnetFFTProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../FrequencyMagnet/Source/PitchInfoParser.cpp
