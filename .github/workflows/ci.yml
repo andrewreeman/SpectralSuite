@@ -16,11 +16,15 @@ concurrency:
 jobs:
   macos:
     name: macOS universal (AU + VST3, ad-hoc signed)
-    # macos-15 pins the Xcode 16 major, whose macOS 15 SDK is the newest that
+    # macOS 15 pins the Xcode 16 major, whose macOS 15 SDK is the newest that
     # builds JUCE 8.0.6 without warnings; the macOS 26 SDK produces warnings in
-    # JUCE's bundled sources that fail the root -Werror. macos-14 is retired
-    # 2026-11-02. The AU is validated separately with auval (local release gate).
-    runs-on: macos-15
+    # JUCE's bundled sources that fail the root -Werror.
+    # The build runs on the Intel image because GitHub's Apple Silicon macOS
+    # runners often lack capacity, and jobs waiting for one are cancelled:
+    # https://github.com/orgs/community/discussions/211885
+    # Xcode builds the universal (arm64 + x86_64) plugins on either. The
+    # macos-validate job below loads them on Apple Silicon.
+    runs-on: macos-15-intel
     timeout-minutes: 120
     steps:
       - name: Check out repository
