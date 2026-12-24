@@ -63,10 +63,12 @@ baseline is audited), and Ubuntu
 (`ubuntu-24.04`: build + headless `SpectralSuiteTests` — the Linux quality gate — and
 the shipped Linux VST3 `tar.gz`). The macOS job also builds the `.pkg` installer and a
 zip of the bundles (see Release). Every run uploads each file as its own artefact; tag
-builds attach them all to the GitHub release. `macos-validate` then installs the
-pkg on macOS 27 (Apple Silicon, `xcode-27`) and macOS 15 (Apple Silicon and Intel) and runs
-`auval -strict` and pluginval on every plugin; tag builds attach release files only
-if it passes.
+builds attach them all to the GitHub release. The validation jobs then install the pkg
+and run `auval -strict` and pluginval on every plugin (steps in
+`.github/actions/validate-plugins`): `macos-validate` on macOS 15 Intel, which tag
+builds must pass before release files are attached, and the optional
+`macos-validate-apple-silicon` on macOS 27 (`xcode-27`) and macOS 15, which never block
+because GitHub's Apple Silicon runners often lack capacity. It is the only macOS 27 test.
 
 ## Architecture
 

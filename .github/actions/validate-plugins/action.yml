@@ -1,0 +1,84 @@
+# Installs the CI-built macOS installer and loads every plugin: Apple's auval
+# checks the AUs, and pluginval opens the AUs and VST3s, processes audio, saves
+# and restores state, and opens their windows. Used by the macos-validate jobs
+# in ci.yml, which must check out the repository first.
+name: Validate plugins
+description: Install the macOS installer and validate every AU and VST3
+inputs:
+  log-name:
+    description: Suffix for the uploaded pluginval logs artefact
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Show system
+      shell: bash
+      run: sw_vers && uname -m
+
+    - name: Download installer
+      uses: actions/download-artifact@v4
+      with:
+        name: SpectralSuite-macos-universal-installer
+
+    - name: Install
+      shell: bash
+      run: sudo installer -pkg SpectralSuite-v*-macos-universal.pkg -target /
+
+    # Each line: four-character plugin code, then display name.
+    - name: Validate AUs with auval
+      shell: bash
+      run: |
+        set -euo pipefail
+        auval -a > /dev/null # refresh the AU list after installing
+        while read -r code name; do
+          echo "::group::auval $name"
+          auval -strict -v aumf "$code" STPW
+          echo "::endgroup::"
+        done <<'EOF'
+        SPBS Bin Scrambler
+        SPFM Frequency Magnet
+        SPFS Frequency Shifter
+        SPMO Morph
+        SPPL Phase Lock
+        SPSS Sinusoidal Shaped Filter
+        SPSG Spectral Gate
+        EOF
+
+    # pluginval's download URL is versioned but its contents could still be
+    # replaced, so it is pinned by checksum; a new version needs a new hash.
+    - name: Install pluginval
+      env:
+        PLUGINVAL_VERSION: v1.0.4
+        PLUGINVAL_SHA256: 3c4c533bda0c5059eea3ddaea752d757ee2025041f0f47e6bcb0e87f6082b29f
+      shell: bash
+      run: |
+        set -euo pipefail
+        curl -sSfL -o "$RUNNER_TEMP/pluginval.zip" "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL_VERSION/pluginval_macOS.zip"
+        echo "$PLUGINVAL_SHA256  $RUNNER_TEMP/pluginval.zip" | shasum -a 256 -c -
+        unzip -q "$RUNNER_TEMP/pluginval.zip" -d "$RUNNER_TEMP"
+
+    # Strictness 5 is pluginval's recommended minimum for host compatibility.
+    - name: Validate AUs and VST3s with pluginval
+      shell: bash
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        pluginval="$RUNNER_TEMP/pluginval.app/Contents/MacOS/pluginval"
+        count=0
+        for plugin in /Library/Audio/Plug-Ins/Components/{"Bin Scrambler","Frequency Magnet","Frequency Shifter",Morph,"Phase Lock","Sinusoidal Shaped Filter","Spectral Gate"}.component \
+                      /Library/Audio/Plug-Ins/VST3/SpectralSuite/*.vst3; do
+          echo "::group::pluginval $(basename "$plugin")"
+          "$pluginval" --strictness-level 5 --validate-in-process --output-dir "$RUNNER_TEMP/pluginval-logs" "$plugin"
+          echo "::endgroup::"
+          count=$((count + 1))
+        done
+        # 7 AUs + 7 VST3s
+        [ "$count" -eq 14 ] || { echo "expected 14 installed plugins, found $count" >&2; exit 1; }
+
+    - name: Upload pluginval logs
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: pluginval-logs-${{ inputs.log-name }}
+        path: ${{ runner.temp }}/pluginval-logs
+        if-no-files-found: ignore
