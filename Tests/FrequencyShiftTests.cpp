@@ -16,6 +16,10 @@ public:
         testScaleRemap();
         testPositiveBinShift();
         testNegativeBinShift();
+        testScaleAndShiftTogether();
+        testScaleBelowOneWithShift();
+        testLargeScaleAndShiftStayInRange();
+        testShiftAloneSoundsAsBefore();
     }
 
 private:
@@ -87,6 +91,10 @@ private:
         expectWithinAbsoluteError (out[13].m_mag, in[1].m_mag, sstest::kEpsilon);
         // input bins beyond halfSize - binShift are not shifted
         expectWithinAbsoluteError (out[kHalf - 1].m_mag, in[kHalf - 1 - 12].m_mag, sstest::kEpsilon);
+
+        // the lowest bins keep the unshifted sound
+        for (int i = 0; i < 12; ++i)
+            expectWithinAbsoluteError (out[i].m_mag, in[i].m_mag, sstest::kEpsilon);
     }
 
     void testNegativeBinShift()
@@ -102,6 +110,106 @@ private:
 
         expectWithinAbsoluteError (out[0].m_mag, in[12].m_mag, sstest::kEpsilon);
         expectWithinAbsoluteError (out[1].m_mag, in[13].m_mag, sstest::kEpsilon);
+
+        // the highest bins keep the unshifted sound
+        for (int i = kHalf - 12; i < kHalf; ++i)
+            expectWithinAbsoluteError (out[i].m_mag, in[i].m_mag, sstest::kEpsilon);
+    }
+
+    // #87: with a non-zero shift, the shift overwrote the scaled spectrum, so Scale
+    // had no effect.
+    void testScaleAndShiftTogether()
+    {
+        beginTest ("scale and shift apply together (#87)");
+
+        FrequencyShiftFFTProcessor shifter (kSize, kHalf, 0, kRate, makeBuffer());
+        shifter.setScale (2.0f);
+        shifter.setShift (static_cast<float> (kShift));
+
+        const auto in = makeInput();
+        PolarVector out (kHalf);
+        shifter.spectral_process (in, out, kHalf);
+
+        // bin i lands at 2i + 12
+        for (int i = 0; 2 * i + 12 < kHalf; ++i)
+            expectWithinAbsoluteError (out[2 * i + 12].m_mag, in[i].m_mag, sstest::kEpsilon);
+
+        expectWithinAbsoluteError (out[13].m_mag, 0.f, sstest::kEpsilon);
+
+        // below the shift, the scaled but unshifted spectrum remains
+        for (int i = 0; i < 12; i += 2)
+            expectWithinAbsoluteError (out[i].m_mag, in[i / 2].m_mag, sstest::kEpsilon);
+        expectWithinAbsoluteError (out[1].m_mag, 0.f, sstest::kEpsilon);
+    }
+
+    void testScaleBelowOneWithShift()
+    {
+        beginTest ("a scale below 1 compresses the spectrum before shifting");
+
+        FrequencyShiftFFTProcessor shifter (kSize, kHalf, 0, kRate, makeBuffer());
+        shifter.setScale (0.5f);
+        shifter.setShift (static_cast<float> (-kShift));
+
+        const auto in = makeInput();
+        PolarVector out (kHalf);
+        shifter.spectral_process (in, out, kHalf);
+
+        // bins 2k and 2k+1 both map to k - 12; the higher one is written last
+        expectWithinAbsoluteError (out[0].m_mag, in[25].m_mag, sstest::kEpsilon);
+        expectWithinAbsoluteError (out[10].m_mag, in[45].m_mag, sstest::kEpsilon);
+        // above the shifted range, the scaled but unshifted spectrum remains
+        expectWithinAbsoluteError (out[250].m_mag, in[501].m_mag, sstest::kEpsilon);
+        expectWithinAbsoluteError (out[kHalf / 2].m_mag, 0.f, sstest::kEpsilon);
+    }
+
+    void testLargeScaleAndShiftStayInRange()
+    {
+        beginTest ("the largest scale and shift only write inside the spectrum");
+
+        FrequencyShiftFFTProcessor shifter (kSize, kHalf, 0, kRate, makeBuffer());
+        shifter.setScale (3.0f);
+        shifter.setShift (3000.f);
+
+        const auto in = makeInput();
+        PolarVector out (kHalf);
+        shifter.spectral_process (in, out, kHalf);
+        expect (out.size() == (size_t) kHalf);
+
+        shifter.setShift (-3000.f);
+        shifter.spectral_process (in, out, kHalf);
+        expect (out.size() == (size_t) kHalf);
+    }
+
+    // The original algorithm with a scale of 1: copy, then shift over the copy.
+    static PolarVector originalShift (const PolarVector& in, int binShift)
+    {
+        PolarVector out (in);
+        const int start = binShift > 0 ? 0 : -binShift;
+        const int end = binShift > 0 ? kHalf - binShift : kHalf;
+        for (int i = start; i < end; ++i)
+            out[(size_t) (i + binShift)] = in[(size_t) i];
+        return out;
+    }
+
+    void testShiftAloneSoundsAsBefore()
+    {
+        beginTest ("shift alone gives exactly the original output");
+
+        const auto in = makeInput();
+        for (float shift : { 100.f, -100.f, 1000.f, -2500.f })
+        {
+            FrequencyShiftFFTProcessor shifter (kSize, kHalf, 0, kRate, makeBuffer());
+            shifter.setShift (shift);
+            PolarVector out (kHalf);
+            shifter.spectral_process (in, out, kHalf);
+
+            const auto expected = originalShift (in, (int) (shift * kSize / kRate));
+            for (int i = 0; i < kHalf; ++i)
+            {
+                expectEquals (out[(size_t) i].m_mag, expected[(size_t) i].m_mag);
+                expectEquals (out[(size_t) i].m_phase, expected[(size_t) i].m_phase);
+            }
+        }
     }
 };
 
