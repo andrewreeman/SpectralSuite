@@ -41,9 +41,8 @@ private:
         Array<int> points;
         for (int i = 0; i < kHalf; ++i)
             points.add (i);
-        Array<int>* pPoints = &points;
 
-        MorphFFTProcessor morph (kSize, kHalf, 0, 48000, makeBuffer(), &pPoints);
+        MorphFFTProcessor morph (kSize, kHalf, 0, 48000, makeBuffer(), &points);
         const auto in = makeInput();
         PolarVector out (kHalf);
         morph.spectral_process (in, out, kHalf);
@@ -62,9 +61,8 @@ private:
         Array<int> points;
         for (int i = 0; i < kHalf; ++i)
             points.add (kHalf - 1 - i);
-        Array<int>* pPoints = &points;
 
-        MorphFFTProcessor morph (kSize, kHalf, 0, 48000, makeBuffer(), &pPoints);
+        MorphFFTProcessor morph (kSize, kHalf, 0, 48000, makeBuffer(), &points);
         const auto in = makeInput();
         PolarVector out (kHalf);
         morph.spectral_process (in, out, kHalf);
@@ -80,9 +78,8 @@ private:
         Array<int> points;
         points.add (0);
         points.add (1);
-        Array<int>* pPoints = &points;
 
-        MorphFFTProcessor morph (kSize, kHalf, 0, 48000, makeBuffer(), &pPoints);
+        MorphFFTProcessor morph (kSize, kHalf, 0, 48000, makeBuffer(), &points);
         const auto in = makeInput();
         PolarVector out (kHalf);
         morph.spectral_process (in, out, kHalf);

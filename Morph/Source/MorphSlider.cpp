@@ -11,6 +11,7 @@ MorphSlider::MorphSlider(std::shared_ptr<MorphPluginParameters> aValueTreeState,
 
 MorphSlider::~MorphSlider()
 {
+    valueTreeState->clearControlPointComponent(&controlPointComponent);
 }
 
 void MorphSlider::paint(Graphics& g)
