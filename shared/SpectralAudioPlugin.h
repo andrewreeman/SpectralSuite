@@ -100,6 +100,7 @@ public:
     void switchFftWindowType() override;
 
 	void checkForUpdates(VersionCheckThread::Listener* onUpdateAvailableListener);
+	void stopUpdateNotifications(VersionCheckThread::Listener* listener);
 
 private:	
     //==============================================================================
