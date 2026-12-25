@@ -8,8 +8,8 @@ if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
 
-project(SpectralSuite VERSION 2.3.0)
-SET(VERSION_CODE 20)
+project(SpectralSuite VERSION 2.3.1)
+SET(VERSION_CODE 21)
 
 # Link the MSVC C++ runtime statically so the Windows plugins need no Visual C++
 # redistributable installed.
