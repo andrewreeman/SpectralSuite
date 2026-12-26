@@ -41,6 +41,8 @@ cmake --build build --config Release
   to `Tests/CMakeLists.txt`. `FftResizeTests` / `FftResizeProductionTests` cover runtime
   FFT-size changes through the real `BinScramblerInteractor`. Tests are deliberately
   **not** part of the Docker/release image.
+- `Testing/make-test-loop.py out.wav` writes a fixed 19 s stereo loop (bass, pads, melody,
+  drums) for before/after listening; it is seeded, so every run gives the same file.
 - Manual host checks are recorded in `Testing/*.md` (AU/VST3 in REAPER/FL Studio/Logic).
   scripted REAPER testing goes through the `reaper-reapy` skill. On macOS, validate AU
   registration with `./auValidate.sh` (`auval -strict` per plugin).
