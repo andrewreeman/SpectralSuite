@@ -47,7 +47,6 @@ void StandardFFTProcessor::process(const FftDecimal* input, FftDecimal* output, 
 
 void StandardFFTProcessor::setWindowType(FftWindowType newType) {
     m_windowType = newType;
-    m_window.clear();
     fillWindow(m_window, m_fftSize);
 }
 

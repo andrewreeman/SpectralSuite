@@ -13,6 +13,7 @@ target_sources(SpectralSuiteTests
     TestRunner.cpp
     TestSupport.h
     UtilityTests.cpp
+    FftWindowTests.cpp
     SpectralGateTests.cpp
     FrequencyShiftTests.cpp
     BinScramblerTests.cpp
@@ -22,9 +23,11 @@ target_sources(SpectralSuiteTests
     ProjectReloadTests.cpp
     PhaseLockTests.cpp
     MorphTests.cpp
+    MorphInteractorTests.cpp
     SSFTests.cpp
     FrequencyMagnetTests.cpp
     PitchInfoParserTests.cpp
+    VersionCheckTests.cpp
 
     # Full shared framework: the switcher-exclusion tests construct the real
     # SpectralAudioPlugin, which needs the plugin, UI support and adapter
@@ -40,6 +43,9 @@ target_sources(SpectralSuiteTests
     ${CMAKE_CURRENT_SOURCE_DIR}/../FrequencyShift/Source/FrequencyShiftFFTProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../BinScrambler/Source/BinScramblerFFTProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../Morph/Source/MorphFFTProcessor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Morph/Source/MorphInteractor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Morph/Source/MorphPluginParameters.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../Morph/Source/MorphSlider.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../SinusoidalShapedFilter/Source/SSF_FFTProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../FrequencyMagnet/Source/FrequencyMagnetFFTProcessor.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../FrequencyMagnet/Source/PitchInfoParser.cpp
@@ -78,6 +84,8 @@ target_compile_definitions(SpectralSuiteTests
     JucePlugin_ProducesMidiOutput=0
     JucePlugin_IsMidiEffect=0
     JucePlugin_IsSynth=0
+    # VersionCheckTests run queued messages with runDispatchLoopUntil.
+    JUCE_MODAL_LOOPS_PERMITTED=1
 )
 
 juce_generate_juce_header(SpectralSuiteTests)

@@ -35,6 +35,4 @@ private:
     int m_shift;
     float m_scale;
     int m_binShift;
-    int m_shiftStartIndex;
-    int m_shiftEndIndex;
 };

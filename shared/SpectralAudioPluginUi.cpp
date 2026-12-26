@@ -72,6 +72,7 @@ SpectralAudioPluginUi::SpectralAudioPluginUi(
 
 SpectralAudioPluginUi::~SpectralAudioPluginUi()
 {
+	static_cast<SpectralAudioPlugin&>(processor).stopUpdateNotifications(this);
 }
 
 //==============================================================================

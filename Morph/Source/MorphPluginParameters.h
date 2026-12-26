@@ -21,6 +21,8 @@ public:
 		
     void setListener(Listener* aListener){this->listener = aListener;}
     void setControlPointComponent(ControlPointComponent* component);
+    // Call before the component is destroyed: state can be restored after the window closes.
+    void clearControlPointComponent(ControlPointComponent* component);
     void triggerControlPointsChanged();
     Array<juce::Point<int>> getLastPoints() const { return lastPoints; }
     

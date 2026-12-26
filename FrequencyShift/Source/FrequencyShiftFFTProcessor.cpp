@@ -1,36 +1,38 @@
 #include "FrequencyShiftFFTProcessor.h"
 
 FrequencyShiftFFTProcessor::FrequencyShiftFFTProcessor(const int size, const int hops, const int offset, const int sRate, const std::shared_ptr<PhaseBuffer> &_phaseBuffer)
-    : PhaseVocoder(size, hops, offset, sRate, _phaseBuffer), m_shift(0), m_scale(1.f), m_binShift(0), m_shiftStartIndex(0), m_shiftEndIndex(0)
+    : PhaseVocoder(size, hops, offset, sRate, _phaseBuffer), m_shift(0), m_scale(1.f), m_binShift(0)
 {
     recalculateInternalParameters();
 }
 
-void FrequencyShiftFFTProcessor::spectral_process(const PolarVector &in, PolarVector &out, int) {
-    if (m_binShift == 0 && approximatelyEqual(m_scale, 0.f)) {
-        for (size_t i = 0; i < in.size(); ++i) {
-            out[i] = in[i];
-        }
+void FrequencyShiftFFTProcessor::spectral_process(const PolarVector &in, PolarVector &out, int bins) {
+    const int count = std::min({ bins, static_cast<int>(in.size()), static_cast<int>(out.size()) });
+
+    if (m_binShift == 0 && approximatelyEqual(m_scale, 1.f)) {
+        std::copy(in.begin(), in.begin() + count, out.begin());
         return;
     }
 
-    const auto start = static_cast<size_t>(m_shiftStartIndex);
-    const auto end = static_cast<size_t>(m_shiftEndIndex);
-    const auto scaleEnd = in.size();
-    const long binShift = m_binShift;
-
+    // Two passes: the scaled spectrum, then the scaled and shifted spectrum
+    // over it. Bins the shift does not reach keep the scaled, unshifted sound;
+    // users rely on that character, so it is deliberate.
     std::fill(out.begin(), out.end(), Polar(0.f, 0.f));
-    if (!approximatelyEqual(m_scale, 0.f)) {
-        for (size_t i = 0; i < in.size(); ++i) {
-            if (const auto newIndex = static_cast<size_t>(static_cast<float>(i) * m_scale); newIndex < scaleEnd) {
-                out[newIndex] = in[i];
-            }
+    for (int i = 0; i < count; ++i) {
+        const int target = static_cast<int>(static_cast<float>(i) * m_scale);
+        if (target < count) {
+            out[static_cast<size_t>(target)] = in[static_cast<size_t>(i)];
         }
     }
 
-    if (m_binShift != 0) {
-        for (size_t i = start; i < end; ++i) {
-            out[i + static_cast<size_t>(binShift)] = in[i];
+    if (m_binShift == 0) {
+        return;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        const int target = static_cast<int>(static_cast<float>(i) * m_scale) + m_binShift;
+        if (target >= 0 && target < count) {
+            out[static_cast<size_t>(target)] = in[static_cast<size_t>(i)];
         }
     }
 }
@@ -45,17 +47,10 @@ bool FrequencyShiftFFTProcessor::setFFTSize(const int newSize) {
 
 void FrequencyShiftFFTProcessor::recalculateInternalParameters() {
     if(getSampleRate() == 0) {
-        m_shiftStartIndex = 0;
-        m_shiftEndIndex = getFFTSize();
         m_binShift = 0;
         return;
     }
-        
-    int halfFftSize = getFFTSize() / 2;
-    float binWidth = static_cast<float>(getFFTSize()) / static_cast<float>(getSampleRate());
-    int shiftFrequency = m_shift;
-    m_binShift = static_cast<int>(static_cast<float>(shiftFrequency) * binWidth);
-    
-    m_shiftStartIndex = m_binShift > 0 ? 0 : abs(m_binShift);
-    m_shiftEndIndex = m_binShift > 0 ? halfFftSize - m_binShift : halfFftSize;
+
+    const float binsPerHertz = static_cast<float>(getFFTSize()) / static_cast<float>(getSampleRate());
+    m_binShift = static_cast<int>(static_cast<float>(m_shift) * binsPerHertz);
 }

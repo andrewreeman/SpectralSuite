@@ -16,11 +16,15 @@ concurrency:
 jobs:
   macos:
     name: macOS universal (AU + VST3, ad-hoc signed)
-    # macos-15 pins the Xcode 16 major, whose macOS 15 SDK is the newest that
+    # macOS 15 pins the Xcode 16 major, whose macOS 15 SDK is the newest that
     # builds JUCE 8.0.6 without warnings; the macOS 26 SDK produces warnings in
-    # JUCE's bundled sources that fail the root -Werror. macos-14 is retired
-    # 2026-11-02. The AU is validated separately with auval (local release gate).
-    runs-on: macos-15
+    # JUCE's bundled sources that fail the root -Werror.
+    # The build runs on the Intel image because GitHub's Apple Silicon macOS
+    # runners often lack capacity, and jobs waiting for one are cancelled:
+    # https://github.com/orgs/community/discussions/211885
+    # Xcode builds the universal (arm64 + x86_64) plugins on either. The
+    # macos-validate job below loads them on Apple Silicon.
+    runs-on: macos-15-intel
     timeout-minutes: 120
     steps:
       - name: Check out repository
@@ -49,9 +53,15 @@ jobs:
       - name: Run headless acceptance tests
         run: ctest --test-dir build -R SpectralSuiteTests --output-on-failure
 
-      - name: Verify universal binaries
+      # Each plugin binary holds two builds, one for Apple Silicon (arm64) and one
+      # for Intel (x86_64). This step checks that both are present, and that each
+      # records the minimum macOS version set in CMakeLists.txt. macOS refuses to
+      # load a plugin on anything older, so a wrong value locks users out.
+      - name: Verify universal binaries and minimum macOS version
         run: |
           set -euo pipefail
+          # Keep in step with CMAKE_OSX_DEPLOYMENT_TARGET in CMakeLists.txt.
+          expected_minos=11.0
           shopt -s nullglob
           count=0
           for bin in build/*/*_artefacts/Release/AU/*.component/Contents/MacOS/* \
@@ -60,6 +70,12 @@ jobs:
             echo "$info"
             grep -q arm64 <<<"$info" || { echo "missing arm64 slice: $bin" >&2; exit 1; }
             grep -q x86_64 <<<"$info" || { echo "missing x86_64 slice: $bin" >&2; exit 1; }
+            for arch in arm64 x86_64; do
+              # vtool prints the build details of one architecture, including a
+              # line such as "minos 11.0"; awk keeps just the version number.
+              minos=$(vtool -arch "$arch" -show-build "$bin" | awk '$1 == "minos" { print $2 }')
+              [ "$minos" = "$expected_minos" ] || { echo "minimum macOS is '$minos', expected $expected_minos ($arch): $bin" >&2; exit 1; }
+            done
             count=$((count + 1))
           done
           # 7 AUs + 7 VST3s
@@ -177,6 +193,49 @@ jobs:
           name: SpectralSuite-macos-universal-zip
           path: SpectralSuite-v*-macos-universal.zip
           if-no-files-found: error
+
+  # Loads the plugins the build produced; the steps are in
+  # .github/actions/validate-plugins. Intel always gets a runner, so releases
+  # wait for it. GitHub's Apple Silicon macOS runners often lack capacity and
+  # cancel queued jobs (https://github.com/orgs/community/discussions/211885),
+  # so those checks report but never block a release. They are the only test
+  # on macOS 27: check one passed before announcing macOS 27 support.
+  macos-validate:
+    name: Validate plugins on macOS 15 (Intel)
+    needs: macos
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate
+        uses: ./.github/actions/validate-plugins
+        with:
+          log-name: macos-15-intel
+
+  # xcode-27 is GitHub's macOS 27 (Apple Silicon) image.
+  macos-validate-apple-silicon:
+    name: Validate plugins on ${{ matrix.label }} (optional)
+    needs: macos
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: xcode-27
+            label: macOS 27 (Apple Silicon)
+          - runner: macos-15
+            label: macOS 15 (Apple Silicon)
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate
+        uses: ./.github/actions/validate-plugins
+        with:
+          log-name: ${{ matrix.runner }}
 
   windows:
     name: Windows (VST3 x64 + MSI)
@@ -331,7 +390,7 @@ jobs:
   release:
     name: Attach release assets
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [macos, windows, ubuntu]
+    needs: [macos, macos-validate, windows, ubuntu]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -5,9 +5,10 @@
 
 class MorphFFTProcessor : public PhaseVocoder {
 public:
-    MorphFFTProcessor(int size, int hops, int offset, int sRate, std::shared_ptr<PhaseBuffer> _phaseBuffer, Array<int>** pMorphPointsPointer);    
+    MorphFFTProcessor(int size, int hops, int offset, int sRate, std::shared_ptr<PhaseBuffer> _phaseBuffer, const Array<int>* pMorphPoints);    
     
     virtual void spectral_process(const PolarVector &in, PolarVector &out, int bins) override;            
 private:
-    Array<int>** m_pMorphPointsPointer;
+    // Owned by MorphInteractor and only changed on the audio thread.
+    const Array<int>* m_pMorphPoints;
 };
