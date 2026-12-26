@@ -20,11 +20,12 @@ cmake --build build --config Release
   (`CMAKE_OSX_DEPLOYMENT_TARGET`, set before `project()`); CI checks every binary.
 - `libs/juce` and all `cmake-build-*` / `build` dirs are generated and gitignored.
   First configure downloads JUCE; do not commit it.
-- Local-toolchain note (this machine only): the CommandLineTools install lacks its own
-  libc++ headers, so configure with `CPLUS_INCLUDE_PATH` pointed at the SDK's
-  `usr/include/c++/v1`; JUCE 8.0.6 also fails the root `-Werror` on the newer SDK
-  (harfbuzz, `NSEventTypeMouseCancelled`), so local builds use a `clang -Wno-error`
-  wrapper. Neither workaround touches repo source.
+- Building on a newer macOS SDK than CI's (Xcode 16 / macOS 15 SDK): JUCE 8.0.6 fails
+  the root `-Werror` there (bundled HarfBuzz, `NSEventTypeMouseCancelled`), so local
+  builds need a compiler wrapper that adds `-Wno-error`. A Command Line Tools-only
+  install may also lack libc++ headers; point `CPLUS_INCLUDE_PATH` at the SDK's
+  `usr/include/c++/v1` for every configure and build. Neither workaround touches repo
+  source.
 
 ## Tests
 
@@ -132,6 +133,12 @@ omits `-c`. After running it, wire up manually: `add_subdirectory(<Dir>)` in the
   directory names are assumed.
 
 ## Conventions
+
+- **Don't change how existing projects sound** unless that change is the fix. Users
+  rely on the plugins' artefacts and have asked for old behaviour back after past
+  fixes. When a fix touches a `spectral_process` kernel, add a test that compares the
+  unaffected settings bin for bin with the original algorithm, and say in the PR
+  exactly which settings now sound different.
 
 - Agent skills live in `.agents/skills/`. `.claude/skills` is a symlink to it so
   Claude Code finds them; add new skills under `.agents/skills/`.
