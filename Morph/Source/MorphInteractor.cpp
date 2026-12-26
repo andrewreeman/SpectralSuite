@@ -1,74 +1,66 @@
 #include "MorphInteractor.h"
 #include "MorphFFTProcessor.h"
-#include "../../shared//utilities.h"
+#include "../../shared/utilities.h"
 
 void MorphInteractor::prepareProcess(StandardFFTProcessor*)
 {
-    if(m_morphPointsChanged) {
-        m_morphPointsChanged = false;
-        std::swap(pReadArray, pWriteArray);
-    }
-    // TODO: pre calc half size
-    else if(pReadArray->size() != (this->getFftSize() / 2 ))
     {
-        m_morphParams->triggerControlPointsChanged();
+        const SpinLock::ScopedTryLockType lock(m_pendingLock);
+        if (lock.isLocked() && m_hasPendingMap) {
+            m_activeMap.swapWith(m_pendingMap);
+            m_hasPendingMap = false;
+        }
     }
+
+    // A map built for another FFT size is ignored by the processors; ask the
+    // message thread to rebuild it from the graph.
+    if (m_activeMap.size() != getFftSize() / 2) {
+        triggerAsyncUpdate();
+    }
+}
+
+void MorphInteractor::handleAsyncUpdate()
+{
+    m_morphParams->triggerControlPointsChanged();
 }
 
 std::unique_ptr<StandardFFTProcessor> MorphInteractor::createSpectralProcess(int index, int fftSize, int hopSize, int sampleRate, int numOverlaps, int, int)
 {
-	return std::make_unique<MorphFFTProcessor>(fftSize, hopSize, hopSize * (index%numOverlaps), sampleRate, this->getPhaseBuffer(), &pReadArray);
+	return std::make_unique<MorphFFTProcessor>(fftSize, hopSize, hopSize * (index%numOverlaps), sampleRate, this->getPhaseBuffer(), &m_activeMap);
+}
+
+Array<int> MorphInteractor::mapControlPoints(const Array<float>& controlPoints, int bins)
+{
+    Array<int> map;
+    const int count = controlPoints.size();
+    if (bins <= 0 || count == 0) { return map; }
+
+    map.ensureStorageAllocated(bins);
+    const float indexScale = static_cast<float>(count) / static_cast<float>(bins);
+
+    for (int i = 0; i < bins; ++i) {
+        const float position = static_cast<float>(i) * indexScale;
+        const int indexA = std::min(static_cast<int>(position), count - 1);
+        const int indexB = indexA + 1;
+
+        float value = controlPoints[indexA];
+        if (indexB < count) {
+            value = utilities::interp_lin(value, controlPoints[indexB], position);
+        }
+
+        const int bin = static_cast<int>(value * static_cast<float>(bins));
+        map.add(jlimit(0, bins - 1, bin));
+    }
+
+    return map;
 }
 
 void MorphInteractor::controlPointsChanged(Array<float> controlPoints) {
-    m_morphPointsChanged = false;
+    // only the real half of the spectrum is mapped
+    auto map = mapControlPoints(controlPoints, getFftSize() / 2);
+    if (map.isEmpty()) { return; }
 
-    const auto fftSize = this->getFftSize() / 2; // we are only mapping the real components so ignoring imaginary
-    const auto controlPointsSize = controlPoints.size();
-    
-    if(fftSize == 0 || controlPointsSize == 0) { return; }
-    if(fftSize == controlPointsSize) {
-        
-        Array<int> fftRangedControlPoints;
-        for(int i=0; i < controlPointsSize; ++i) {
-            fftRangedControlPoints.add(static_cast<int>(controlPoints[i] * static_cast<float>(fftSize)));
-        }
-        
-        *pWriteArray = fftRangedControlPoints;
-    }
-    else if(fftSize < controlPointsSize) {
-        const auto skip = fftSize / controlPointsSize;
-        
-        Array<int> compactedOutput;
-        for(int i=0; i<controlPointsSize; i += skip) {
-            const float value = controlPoints[i];
-            compactedOutput.add(static_cast<int>(value * static_cast<float>(fftSize)));
-        }
-        
-        *pWriteArray = compactedOutput;
-    }
-    else /* fftSize > controlPointSize */ {
-        
-        Array<int> expandedOutput;
-        const auto indexScale = static_cast<float>(controlPointsSize) / static_cast<float>(fftSize);
-        
-        for(int i=0; i<fftSize; ++i) {
-            const float controlPointIndex = static_cast<float>(i) * indexScale;
-            const int indA = static_cast<int>(controlPointIndex);
-            const int indB = indA + 1;
-
-            const float aValue = controlPoints[indA];
-            if(indB >= controlPointsSize) {
-                expandedOutput.add(static_cast<int>(aValue * static_cast<float>(fftSize)));
-            } else {
-                const float bValue = controlPoints[indB];
-                const float value = utilities::interp_lin(aValue, bValue, controlPointIndex);
-                expandedOutput.add(static_cast<int>(value * static_cast<float>(fftSize)));
-            }
-        }
-        
-        *pWriteArray = expandedOutput;
-    }
-    
-    m_morphPointsChanged = true;
+    const SpinLock::ScopedLockType lock(m_pendingLock);
+    m_pendingMap.swapWith(map);
+    m_hasPendingMap = true;
 }

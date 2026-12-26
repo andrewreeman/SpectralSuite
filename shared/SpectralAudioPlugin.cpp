@@ -453,6 +453,10 @@ void SpectralAudioPlugin::checkForUpdates(VersionCheckThread::Listener* listener
 	m_versionCheckThread.startThread();
 }
 
+void SpectralAudioPlugin::stopUpdateNotifications(VersionCheckThread::Listener* listener) {
+	m_versionCheckThread.clearListener(listener);
+}
+
 void SpectralAudioPlugin::initialiseParameters() {
     Logger::writeToLog("[initialiseParameters]");
     

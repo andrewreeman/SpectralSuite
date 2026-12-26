@@ -1,4 +1,14 @@
 % Spectral Suite
+## Version 2.3.1
+    * The plugins run on macOS 11 Big Sur and later again; 2.2.0 and 2.3.0
+      needed macOS 15
+    * Fixed Morph crashing when its graph is shown or changed, or when a
+      project or preset is loaded after its window was closed
+    * Frequency Shift's Scale now works when Shift is set. Shift or Scale on
+      their own sound exactly as before
+    * Fixed a crash when a plugin window was closed while it was checking
+      for updates
+    * Fixed a possible crash or glitch when changing the FFT window type
 ## Version 2.3.0
     * Fixed Phase Lock crashing when toggled quickly during playback
     * Fixed Bin Scrambler going silent or extremely loud when a project is
