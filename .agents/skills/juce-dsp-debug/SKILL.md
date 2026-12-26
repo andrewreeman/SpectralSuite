@@ -40,14 +40,20 @@ cmake --build build-asan --target SpectralSuiteTests
 ASAN_OPTIONS=detect_leaks=0 ./build-asan/Tests/SpectralSuiteTests_artefacts/Debug/SpectralSuiteTests
 ```
 
-Repo toolchain flags on this machine (see AGENTS.md): the compiler must be the
-`clang -Wno-error` wrapper (e.g. `~/.local/share/reaper-mcp/bin/clang++-nowerror`)
-because JUCE 8.0.6 fails the root `-Werror` on the newer SDK, and **every**
-`cmake --build` invocation must carry `CPLUS_INCLUDE_PATH` pointing at
-`/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1` (plus
-`C_INCLUDE_PATH` at the SDK's `usr/include`). A source change can trigger
-CMake's regenerate-during-build, which rebuilds `juceaide` — without those env
-vars it fails with `'algorithm' file not found`.
+On an SDK newer than CI's, apply the local toolchain workarounds in AGENTS.md (a
+`-Wno-error` compiler wrapper, and `CPLUS_INCLUDE_PATH` if the toolchain lacks libc++
+headers). Set the include path for **every** `cmake --build`, not only the configure:
+a source change can trigger CMake's regenerate-during-build, which rebuilds `juceaide`,
+and without it that fails with `'algorithm' file not found`.
+
+For races between the audio, message and background threads, build a second tree the
+same way with `-fsanitize=thread` and run the suite with `TSAN_OPTIONS=halt_on_error=0`;
+the pass bar is zero `WARNING: ThreadSanitizer` lines. Check the binary really links
+the TSan runtime (`otool -L`), or a clean run proves nothing.
+
+Scratch build folders can be cleared between runs. Check each build's exit status
+before trusting a test or pluginval result: a failed build leaves the old binary in
+place, and the run then tests code you didn't change.
 
 ## 3. Write a production-faithful reproduction
 
@@ -59,21 +65,46 @@ vars it fails with `'algorithm' file not found`.
 - The plugin owns its `DependencyFactory` (`new` it, keep a raw pointer for inspection); a stack-allocated factory is a test bug ASan reports as a bad free.
 - Assert finiteness of output and buffer-size invariants, not exact samples.
 
+Plugin UI state is a repeat offender too. A component that registers itself with the
+parameters or the processor (a graph handing over a pointer, a listener) must
+unregister in its destructor. Hosts restore state after the window has closed (project
+load, preset change), and the parameters then call into the destroyed component. Test
+it by creating the real component, destroying it, then calling `replaceState` with a
+state that has the component's data in it; a state without that data skips the code
+path and passes falsely.
+
 ## 4. Prove causality both directions
 
 - Pre-fix code must **crash under ASan** with the exact overflow location (file:line, e.g. `PhaseVocoder.cpp:50` reading `prevPhase[n]`).
 - Post-fix code must run **clean** (zero ASan errors, all tests pass).
 - Revert *only* the fix and re-run: the exact overflow must return. If it doesn't, the test doesn't isolate the fix.
+  Get the original code with `git show <base>:<path> > <path>` for the files you
+  changed, not `git stash`: stash only goes back to your last commit, which may already
+  contain part of the fix.
 - Note: an OOB *read* manifests variably in release (silence vs +300 dB vs crash) depending on heap contents — don't require a specific symptom, require the ASan report.
 
-## 5. End-to-end confirmation (optional, see `reaper-reapy`)
+## 5. Run pluginval on the built plugin
 
-For user-facing proof, run the crash scenario in a scripted REAPER session:
+pluginval loads the AU or VST3 the way a host does: opening and closing the editor
+while processing, sample rate and block size changes, and saving and restoring state.
+It catches crashes the unit tests miss. CI pins v1.0.4 by SHA-256 (see
+`.github/actions/validate-plugins`); use the same version locally:
+
+```bash
+pluginval --strictness-level 5 --validate-in-process <plugin.component|plugin.vst3>
+```
+
+Exit code 0 is a pass. An abort that doesn't reproduce every run is still a bug: run it
+several times and on both formats before calling a crash fixed.
+
+## 6. End-to-end confirmation (optional)
+
+For user-facing proof, run the crash scenario in a scripted REAPER session, if a
+REAPER scripting skill is available:
 playback + rapid parameter toggling + FFT switching + save/reload, with no
 crash/hang and a responsive API as the pass bar. The distant API cannot
-automate renders on this machine (see `reaper-reapy`'s Rendering section), so
-output sanity rests on the unit-test finiteness assertions; leave an explicit
-manual-listen item in the local host-validation record (`.vibe/testing/`,
-gitignored — Andrew prefers release test records not committed; historical
+always automate renders, so output sanity rests on the unit-test finiteness
+assertions; leave an explicit manual-listen item in the local host-validation record
+(`.vibe/testing/`, gitignored, because release test records aren't committed; historical
 `Testing/*.md` files from earlier releases remain in the repo).
 Unit+ASan proof is the acceptance bar; REAPER is corroboration.
