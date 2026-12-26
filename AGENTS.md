@@ -16,7 +16,8 @@ cmake --build build --config Release
   `FreqMagnet`, `FreqShift`, `Morph`, `PhaseLock`, `Ssf` (SinusoidalShapedFilter),
   `SpecGate`.
 - `CMAKE_COMPILE_WARNING_AS_ERROR ON` — warnings fail the build.
-- macOS builds universal (`arm64 x86_64`).
+- macOS builds universal (`arm64 x86_64`) with a minimum of macOS 11
+  (`CMAKE_OSX_DEPLOYMENT_TARGET`, set before `project()`); CI checks every binary.
 - `libs/juce` and all `cmake-build-*` / `build` dirs are generated and gitignored.
   First configure downloads JUCE; do not commit it.
 - Local-toolchain note (this machine only): the CommandLineTools install lacks its own
@@ -54,14 +55,20 @@ cmake --build build --config Release
 ## CI
 
 `.github/workflows/ci.yml` runs on pushes to `develop`/`main`, on PRs, and on
-`v*` tags. Jobs: macOS (`macos-15`, universal AU + VST3, `lipo` + ad-hoc
+`v*` tags. Jobs: macOS (`macos-15-intel`, because Apple Silicon runners often lack capacity;
+universal AU + VST3, `lipo` + ad-hoc
 `codesign` verified, headless tests), Windows (`windows-latest`, VST3 x64 zip +
 WiX MSI, install/uninstall tested — opts out of warnings-as-error until the MSVC
 baseline is audited), and Ubuntu
 (`ubuntu-24.04`: build + headless `SpectralSuiteTests` — the Linux quality gate — and
 the shipped Linux VST3 `tar.gz`). The macOS job also builds the `.pkg` installer and a
 zip of the bundles (see Release). Every run uploads each file as its own artefact; tag
-builds attach them all to the GitHub release. `auval` stays a local release gate.
+builds attach them all to the GitHub release. The validation jobs then install the pkg
+and run `auval -strict` and pluginval on every plugin (steps in
+`.github/actions/validate-plugins`): `macos-validate` on macOS 15 Intel, which tag
+builds must pass before release files are attached, and the optional
+`macos-validate-apple-silicon` on macOS 27 (`xcode-27`) and macOS 15, which never block
+because GitHub's Apple Silicon runners often lack capacity. It is the only macOS 27 test.
 
 ## Architecture
 

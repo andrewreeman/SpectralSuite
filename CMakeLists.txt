@@ -1,6 +1,15 @@
 cmake_minimum_required(VERSION 3.22)
-project(SpectralSuite VERSION 2.3.0)
-SET(VERSION_CODE 20)
+
+# Oldest macOS the plugins load on. Must be set before project(); left unset, it
+# defaults to the build machine's own macOS version.
+# When changing it, also update expected_minos in .github/workflows/ci.yml (the
+# CI check fails until they match) and tell users in CHANGES.md.
+if(NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 11.0 CACHE STRING "Minimum macOS version" FORCE)
+endif()
+
+project(SpectralSuite VERSION 2.3.1)
+SET(VERSION_CODE 21)
 
 # Link the MSVC C++ runtime statically so the Windows plugins need no Visual C++
 # redistributable installed.

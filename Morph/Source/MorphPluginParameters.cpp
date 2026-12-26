@@ -91,6 +91,13 @@ void MorphPluginParameters::setControlPointComponent(ControlPointComponent* comp
     }
 }
 
+void MorphPluginParameters::clearControlPointComponent(ControlPointComponent* component) {
+    if (this->controlPointComponent != component) { return; }
+
+    component->setListener(nullptr);
+    this->controlPointComponent = nullptr;
+}
+
 void MorphPluginParameters::setPointsFromState(ValueTree state, ControlPoints &controlPoints) {
     auto xmlStr = state.toXmlString();
     if(!state.getChildWithName("pointTree").isValid()) {
