@@ -41,14 +41,52 @@ jobs:
           key: cpm-juce-8.0.6-macos
           restore-keys: cpm-juce-8.0.6-macos
 
+      # ccache keeps compiled objects between runs. Every plugin and the tests
+      # compile all of JUCE and shared/ themselves, and JUCE rarely changes, so
+      # a run with a warm cache only recompiles what the change touched. Each
+      # run saves a new cache (keys must be unique) and restores the newest.
+      # Homebrew has no prebuilt packages for Intel macOS and would compile
+      # ccache and its dependencies from source, so use ccache's own universal
+      # build. The download is pinned by checksum; a new version needs a new hash.
+      - name: Install ccache
+        timeout-minutes: 5
+        env:
+          CCACHE_VERSION: 4.14.4
+          CCACHE_SHA256: de1429cbcd37d761c5b01153aa99f6f7df7b9a6796d0bd6661bea72782954c72
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/ccache.tar.gz"
+          curl -sSfL -o "$archive" "https://github.com/ccache/ccache/releases/download/v$CCACHE_VERSION/ccache-$CCACHE_VERSION-darwin.tar.gz"
+          echo "$CCACHE_SHA256  $archive" | shasum -a 256 -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/ccache-$CCACHE_VERSION-darwin" >> "$GITHUB_PATH"
+
+      - name: Cache compiled objects (ccache)
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-macos-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-macos-
+
       - name: Configure
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          ccache --max-size 2G --set-config compression=true
+          ccache --zero-stats
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build plugins
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
         run: cmake --build build --target BinScrambler_All FreqMagnet_All FreqShift_All Morph_All PhaseLock_All Ssf_All SpecGate_All
 
       - name: Build tests
-        run: cmake --build build --target SpectralSuiteTests
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          cmake --build build --target SpectralSuiteTests
+          ccache --show-stats
 
       - name: Run headless acceptance tests
         run: ctest --test-dir build -R SpectralSuiteTests --output-on-failure
@@ -359,11 +397,35 @@ jobs:
           key: cpm-juce-8.0.6-ubuntu
           restore-keys: cpm-juce-8.0.6-ubuntu
 
+      # ccache keeps compiled objects between runs. Every plugin and the tests
+      # compile all of JUCE and shared/ themselves, and JUCE rarely changes, so
+      # a run with a warm cache only recompiles what the change touched. Each
+      # run saves a new cache (keys must be unique) and restores the newest.
+      - name: Install ccache
+        timeout-minutes: 5
+        run: sudo apt-get install -y --no-install-recommends ccache
+
+      - name: Cache compiled objects (ccache)
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ccache-ubuntu-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-ubuntu-
+
       - name: Configure
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          ccache --max-size 2G --set-config compression=true
+          ccache --zero-stats
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build plugins and tests
-        run: cmake --build build --target BinScrambler_All FreqMagnet_All FreqShift_All Morph_All PhaseLock_All Ssf_All SpecGate_All SpectralSuiteTests -- -k 0
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+        run: |
+          cmake --build build --target BinScrambler_All FreqMagnet_All FreqShift_All Morph_All PhaseLock_All Ssf_All SpecGate_All SpectralSuiteTests -- -k 0
+          ccache --show-stats
 
       - name: Run headless acceptance tests
         run: xvfb-run -a ctest --test-dir build -R SpectralSuiteTests --output-on-failure
