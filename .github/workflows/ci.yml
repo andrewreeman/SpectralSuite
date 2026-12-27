@@ -5,6 +5,7 @@ on:
     branches: [develop, main]
     tags: ['v*']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -252,9 +253,12 @@ jobs:
         with:
           log-name: macos-15-intel
 
-  # xcode-27 is GitHub's macOS 27 (Apple Silicon) image.
+  # xcode-27 is GitHub's macOS 27 (Apple Silicon) image. Apple Silicon runners
+  # often lack capacity and a cancelled job marks the whole run failed, so these
+  # run only when the workflow is started by hand (Actions → CI → Run workflow).
   macos-validate-apple-silicon:
     name: Validate plugins on ${{ matrix.label }} (optional)
+    if: github.event_name == 'workflow_dispatch'
     needs: macos
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60

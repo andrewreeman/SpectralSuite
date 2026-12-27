@@ -106,7 +106,8 @@ again.
 
 The validation jobs install the pkg and run `auval -strict` and pluginval on all 14
 plugins. `macos-validate` (macOS 15 Intel) is required. The Apple Silicon jobs
-(macOS 27 and macOS 15) are optional because GitHub often has no runner for them: a
+(macOS 27 and macOS 15) are optional and run only when CI is started by hand, because
+GitHub often has no runner for them: `gh workflow run ci.yml --ref release/X.Y.Z`. A
 job that fails after about 15 minutes with no steps run, annotated "The job was not
 acquired by Runner", was cancelled for capacity, not a test failure. Re-run it with
 `gh run rerun <run-id> --failed`. The macOS 27 job is the only macOS 27 test, so
