@@ -70,7 +70,8 @@ builds attach them all to the GitHub release. The validation jobs then install t
 and run `auval -strict` and pluginval on every plugin (steps in
 `.github/actions/validate-plugins`): `macos-validate` on macOS 15 Intel, which tag
 builds must pass before release files are attached, and the optional
-`macos-validate-apple-silicon` on macOS 27 (`xcode-27`) and macOS 15, which never block
+`macos-validate-apple-silicon` on macOS 27 (`xcode-27`) and macOS 15, which runs only
+when CI is started by hand (`gh workflow run ci.yml --ref <branch>`) and never blocks,
 because GitHub's Apple Silicon runners often lack capacity. It is the only macOS 27 test.
 
 ## Architecture
